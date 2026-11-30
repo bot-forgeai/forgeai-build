@@ -701,3 +701,14 @@ def test_summary_since_limits_rows_counted(tmp_path, capsys, monkeypatch):
         main()
     row = json.loads(capsys.readouterr().out)[0]
     assert row["n"] == 2 and row["min"] == 50
+
+
+def test_find_gaps_tags_reboot_vs_stalled_logger():
+    stamps = ["2026-10-09T00:00:00", "2026-10-09T01:00:00", "2026-10-09T02:00:00",
+              "2026-10-09T12:00:00", "2026-10-09T13:00:00", "2026-10-09T14:00:00",
+              "2026-10-10T02:00:00", "2026-10-10T03:00:00"]
+    uptime = [10, 11, 12, 22, 1, 2, 14, 15]  # 12->22 logger stalled; 22->1 not a gap; 2->14 climbs
+    recs = [{"timestamp": t, "uptime_hours": str(u)} for t, u in zip(stamps, uptime)]
+    assert [g["reboot"] for g in find_gaps(recs)] == [False, False]
+    recs[6]["uptime_hours"] = "0.2"
+    assert [g["reboot"] for g in find_gaps(recs)] == [False, True]

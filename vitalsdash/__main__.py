@@ -266,9 +266,10 @@ def main():
             if args.json:
                 print(json.dumps(found, indent=2))
             elif found:
-                print("start                end                  hours")
+                print("start                end                  hours  cause")
                 for g in found:
-                    print(f"{g['start']:<20} {g['end']:<20} {g['hours']:>6}")
+                    cause = {True: "reboot", False: "logger"}.get(g.get("reboot"), "-")
+                    print(f"{g['start']:<20} {g['end']:<20} {g['hours']:>6}  {cause}")
             else:
                 print("no logging gaps")
             sys.exit(0)
