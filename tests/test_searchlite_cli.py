@@ -419,3 +419,15 @@ def test_no_results_without_close_term_prints_no_hint(tmp_path, capsys):
     cap = capsys.readouterr()
     assert "no results" in cap.out
     assert "did you mean" not in cap.err
+
+
+def test_search_unquoted_multiword_query(tmp_path, capsys):
+    index_path = str(tmp_path / "idx.json")
+    doc_path = tmp_path / "note.txt"
+    doc_path.write_text("the quick brown fox jumps over the lazy dog")
+
+    main(["--index", index_path, "add", str(doc_path)])
+    capsys.readouterr()
+
+    main(["--index", index_path, "search", "quick", "fox"])
+    assert "note.txt" in capsys.readouterr().out
