@@ -154,6 +154,11 @@ def cmd_search(args):
     if not tokenize(args.query):
         print(f"error: query {args.query!r} has no searchable terms (blank or only stopwords)", file=sys.stderr)
         sys.exit(2)
+    if not args.phrase and not any(
+        tokenize(w) for w in args.query.replace('"', " ").split() if not (w.startswith("-") and len(w) > 1)
+    ):
+        print(f"error: query {args.query!r} has only exclusions (-word); add a term to search for", file=sys.stderr)
+        sys.exit(2)
     index = _load_existing(args.index)
     if args.phrase:
         results = index.search_phrase(args.query, top_k=args.top)
