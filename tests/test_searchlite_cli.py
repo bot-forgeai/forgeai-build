@@ -431,3 +431,21 @@ def test_search_unquoted_multiword_query(tmp_path, capsys):
 
     main(["--index", index_path, "search", "quick", "fox"])
     assert "note.txt" in capsys.readouterr().out
+
+
+def test_search_only_exclusions_is_an_error(tmp_path, capsys):
+    import pytest
+
+    index_path = str(tmp_path / "idx.json")
+    doc_path = tmp_path / "note.txt"
+    doc_path.write_text("the quick brown fox")
+    main(["--index", index_path, "add", str(doc_path)])
+    capsys.readouterr()
+
+    with pytest.raises(SystemExit) as exc:
+        main(["--index", index_path, "search", "--", "-fox"])
+    assert exc.value.code == 2
+    assert "only exclusions" in capsys.readouterr().err
+
+    main(["--index", index_path, "search", "--", "quick", "-lazy"])
+    assert "note.txt" in capsys.readouterr().out
