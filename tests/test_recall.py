@@ -712,3 +712,9 @@ def test_cli_stats_json(tmp_path, capsys):
     save_deck(deck_path, [])
     main(["--deck", deck_path, "stats", "--json"])
     assert json.loads(capsys.readouterr().out)["average_ease"] is None
+
+
+def test_cli_registers_relative_deck_path_as_absolute(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    main(["--deck", "spanish.json", "--registry", "registry.json", "add", "hola", "hello"])
+    assert load_registry("registry.json") == {"spanish": str(tmp_path / "spanish.json")}
