@@ -398,9 +398,9 @@ def deck_name_for(args):
 
 
 def register_current_deck(args):
-    """Record args.deck in the registry under its name, creating the registry if needed."""
+    """Record args.deck (as an absolute path, so the entry works from any cwd) in the registry under its name, creating the registry if needed."""
     registry = load_registry(args.registry)
-    register_deck(registry, deck_name_for(args), args.deck)
+    register_deck(registry, deck_name_for(args), os.path.abspath(args.deck))
     save_registry(args.registry, registry)
 
 

@@ -5,3 +5,4 @@ __pycache__/
 .managed-repos/
 .aider*
 procman-logs/
+recall_registry.json
