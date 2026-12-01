@@ -147,6 +147,7 @@ def _boost_path(index, args, results):
 
 
 def cmd_search(args):
+    args.query = " ".join(args.query)
     if args.top < 1:
         print(f"error: --top must be a positive number, got {args.top}", file=sys.stderr)
         sys.exit(2)
@@ -236,7 +237,7 @@ def build_parser():
     p_remove.set_defaults(func=cmd_remove)
 
     p_search = sub.add_parser("search", help="search the index and print ranked results")
-    p_search.add_argument("query")
+    p_search.add_argument("query", nargs="+", help="search terms (quoting optional; multiple words are joined)")
     p_search.add_argument("--top", type=int, default=10, help="max number of results (default: 10)")
     p_search.add_argument("--snippet", action="store_true", help="show a query-term-highlighted excerpt instead of the leading preview")
     p_search.add_argument("--rank", choices=["tfidf", "bm25"], default="tfidf", help="ranking method (default: tfidf)")
