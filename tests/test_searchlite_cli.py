@@ -447,5 +447,5 @@ def test_search_only_exclusions_is_an_error(tmp_path, capsys):
     assert exc.value.code == 2
     assert "only exclusions" in capsys.readouterr().err
 
-    main(["--index", index_path, "search", "quick", "-lazy"])
+    main(["--index", index_path, "search", "--", "quick", "-lazy"])
     assert "note.txt" in capsys.readouterr().out
