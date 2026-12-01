@@ -162,9 +162,12 @@ def format_summary(rows):
         + (("breaches", "run", "last breach") if limits else ())
     body = []
     for r in rows:
-        row = (r["metric"], str(r["n"]), f"{r['min']:.4g}", f"{r['mean']:.4g}",
-               f"{r['max']:.4g}", f"{r['p95']:.4g}",
-               "-" if r["trend_per_day"] is None else f"{r['trend_per_day']:+.3g}",
+        # uptime_hours resets on every reboot, so its mean/p95/trend describe the reboot
+        # schedule, not the machine; show min/max/latest only.
+        counter = r["metric"] == "uptime_hours"
+        row = (r["metric"], str(r["n"]), f"{r['min']:.4g}", "-" if counter else f"{r['mean']:.4g}",
+               f"{r['max']:.4g}", "-" if counter else f"{r['p95']:.4g}",
+               "-" if counter or r["trend_per_day"] is None else f"{r['trend_per_day']:+.3g}",
                f"{r['latest']:.4g}" + (" !" if r["breached"] else ""))
         if compare:
             c = r.get("cmp_mean")

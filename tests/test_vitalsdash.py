@@ -712,3 +712,11 @@ def test_find_gaps_tags_reboot_vs_stalled_logger():
     assert [g["reboot"] for g in find_gaps(recs)] == [False, False]
     recs[6]["uptime_hours"] = "0.2"
     assert [g["reboot"] for g in find_gaps(recs)] == [False, True]
+
+
+def test_format_summary_blanks_stats_meaningless_for_uptime_counter():
+    from vitalsdash.__main__ import format_summary
+    rows = [{"metric": "uptime_hours", "n": 3, "min": 1.0, "mean": 50.0, "max": 99.0, "p95": 98.0,
+             "trend_per_day": 5.0, "latest": 99.0, "breached": False}]
+    cells = format_summary(rows).splitlines()[1].split()
+    assert cells == ["uptime_hours", "3", "1", "-", "99", "-", "-", "99"]
