@@ -5,7 +5,7 @@ import sys
 from datetime import datetime
 from importlib.metadata import version as _get_version, PackageNotFoundError
 
-from .data import daily_rollup, filter_since, find_gaps, freshness, load_vitals, summarize
+from .data import daily_rollup, filter_since, find_gaps, freshness, lifetime_totals, load_vitals, summarize
 from .server import _load, make_server
 
 
@@ -128,7 +128,26 @@ def build_arg_parser():
         help="with --summary, list each logging gap (start, end, hours) instead of "
         "the per-metric summary (honours --last-days)",
     )
+    parser.add_argument(
+        "--lifetime",
+        metavar="METRIC",
+        help="with --summary, add up a per-boot cumulative counter (e.g. "
+        "bytes_written_this_boot_gb) across all boots: each boot's peak, the "
+        "total, and total per day over the logged span (groups by the CSV's "
+        "one text column, or --bar-by)",
+    )
     return parser
+
+
+def format_lifetime(res):
+    """Render lifetime_totals() as a per-group table plus a total line."""
+    lines = [f"{res['group_column']:<10} first                last                 rows  {res['metric']}"]
+    for g in res["groups"]:
+        lines.append(f"{g['group'][:8]:<10} {g['first']:<20} {g['last']:<20} {g['rows']:>5}  {g['peak']:.4g}")
+    lines.append(f"total over {len(res['groups'])} group(s): {res['total']:.4g}")
+    if res["per_day"] is not None:
+        lines.append(f"span {res['span_days']} days -> {res['per_day']:.4g} per day (lower bound)")
+    return "\n".join(lines)
 
 
 def format_daily(rows):
@@ -237,6 +256,8 @@ def main():
         parser.error("--daily only applies together with --summary")
     if args.gaps and not args.summary:
         parser.error("--gaps only applies together with --summary")
+    if args.lifetime is not None and not args.summary:
+        parser.error("--lifetime only applies together with --summary")
 
     thresholds = parse_thresholds(args.threshold)
     try:
@@ -255,6 +276,13 @@ def main():
         for name in unknown_metrics(names, known):
             print(f"vitalsdash: warning: {flag} {name!r} matches no column in {args.csv} "
                   f"(columns: {', '.join(known)})", file=sys.stderr)
+    if args.summary and args.lifetime is not None:
+        res = lifetime_totals(args.csv, args.lifetime, args.bar_by)
+        if res is None:
+            sys.exit(f"vitalsdash: --lifetime {args.lifetime!r} needs a numeric column and exactly one "
+                     f"text column to group by (or --bar-by COLUMN); columns: {', '.join(known)}")
+        print(json.dumps(res, indent=2) if args.json else format_lifetime(res))
+        sys.exit(0)
     if args.summary:
         metric_names, records = _load(args.csv, args.rate, args.last_days)
         records = filter_since(records, args.since)

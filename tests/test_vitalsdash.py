@@ -720,3 +720,48 @@ def test_format_summary_blanks_stats_meaningless_for_uptime_counter():
              "trend_per_day": 5.0, "latest": 99.0, "breached": False}]
     cells = format_summary(rows).splitlines()[1].split()
     assert cells == ["uptime_hours", "3", "1", "-", "99", "-", "-", "99"]
+
+
+def _boots_csv(tmp_path):
+    p = tmp_path / "w.csv"
+    p.write_text(
+        "timestamp,boot_id,written_gb\n"
+        "2026-01-01T00:00:00,aaa,1.0\n"
+        "2026-01-01T12:00:00,aaa,3.0\n"
+        "2026-01-02T00:00:00,bbb,0.5\n"
+        "2026-01-03T00:00:00,bbb,2.0\n"
+    )
+    return str(p)
+
+
+def test_lifetime_totals_sums_each_boots_peak(tmp_path):
+    from vitalsdash.data import lifetime_totals
+    res = lifetime_totals(_boots_csv(tmp_path), "written_gb")
+    assert [(g["group"], g["peak"], g["rows"]) for g in res["groups"]] == [("aaa", 3.0, 2), ("bbb", 2.0, 2)]
+    assert res["total"] == 5.0
+    assert res["span_days"] == 2.0
+    assert res["per_day"] == 2.5
+
+
+def test_lifetime_totals_none_without_group_or_metric(tmp_path):
+    from vitalsdash.data import lifetime_totals
+    assert lifetime_totals(_boots_csv(tmp_path), "nope") is None
+    assert lifetime_totals(SAMPLE_CSV, "temp_c") is None  # no text column to group by
+
+
+def test_summary_lifetime_prints_total(tmp_path, monkeypatch, capsys):
+    from vitalsdash.__main__ import main
+    monkeypatch.setattr("sys.argv", ["vitalsdash", _boots_csv(tmp_path), "--summary", "--lifetime", "written_gb"])
+    with pytest.raises(SystemExit) as e:
+        main()
+    out = capsys.readouterr().out
+    assert e.value.code == 0
+    assert "total over 2 group(s): 5" in out and "2.5 per day" in out
+
+
+def test_lifetime_requires_summary(monkeypatch):
+    from vitalsdash.__main__ import main
+    monkeypatch.setattr("sys.argv", ["vitalsdash", SAMPLE_CSV, "--lifetime", "temp_c"])
+    with pytest.raises(SystemExit) as e:
+        main()
+    assert e.value.code == 2

@@ -119,6 +119,63 @@ def load_groups(csv_path, group_by=None):
     return group_column, order, per_metric
 
 
+def lifetime_totals(csv_path, metric, group_by=None):
+    """Sum a per-group cumulative counter across groups (e.g. bytes written per boot).
+
+    A counter like bytes_written_this_boot_gb resets every boot, so its mean or
+    latest value says nothing about the card's life. This takes each group's
+    peak (as load_groups does) and adds them up. group_by / auto-detect work
+    as in load_groups. Returns {"metric", "group_column", "groups": [{"group",
+    "first", "last", "rows", "peak"}], "total", "span_days", "per_day"}, or None
+    if there is no unambiguous group column or the metric has no numeric rows.
+    per_day is total over the first-to-last timestamp span (a lower bound: the
+    unlogged time between boots counts in the span but its writes don't count in
+    the total), None when the span is under an hour.
+    """
+    with open(csv_path, newline="") as f:
+        reader = csv.DictReader(f)
+        if reader.fieldnames is None or "timestamp" not in reader.fieldnames:
+            raise ValueError("csv must have a 'timestamp' column")
+        names = [n for n in reader.fieldnames if n != "timestamp"]
+        rows = list(reader)
+    numeric = [n for n in names if any(_is_float(r.get(n)) for r in rows)]
+    if metric not in numeric:
+        return None
+    if group_by is not None:
+        column = group_by if group_by in names and group_by != metric else None
+    else:
+        text = [n for n in names if n not in numeric]
+        column = text[0] if len(text) == 1 else None
+    if column is None:
+        return None
+    groups = {}
+    for r in rows:
+        key = r.get(column)
+        if not key or not _is_float(r.get(metric)):
+            continue
+        v = float(r[metric])
+        g = groups.setdefault(key, {"group": key, "first": r["timestamp"],
+                                    "last": r["timestamp"], "rows": 0, "peak": v})
+        g["rows"] += 1
+        g["peak"] = max(g["peak"], v)
+        g["last"] = r["timestamp"]
+    if not groups:
+        return None
+    out = list(groups.values())
+    total = sum(g["peak"] for g in out)
+    span_days = per_day = None
+    try:
+        start = min(datetime.fromisoformat(g["first"]) for g in out)
+        end = max(datetime.fromisoformat(g["last"]) for g in out)
+        span_days = round((end - start).total_seconds() / 86400, 2)
+        if span_days >= 1 / 24:
+            per_day = total / span_days
+    except ValueError:
+        pass
+    return {"metric": metric, "group_column": column, "groups": out,
+            "total": total, "span_days": span_days, "per_day": per_day}
+
+
 def find_gaps(records, factor=3.0):
     """Find stretches where logging stalled.
 

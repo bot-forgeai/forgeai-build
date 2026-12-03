@@ -59,6 +59,12 @@ line+histogram charts. If a CSV has more than one non-numeric column,
 auto-detect can't pick one unambiguously — pass `--bar-by column` to
 choose it explicitly.
 
+For a counter that resets every boot (like `disk-writes.csv`'s
+`bytes_written_this_boot_gb`), `--summary --lifetime METRIC` adds each
+group's peak across all groups and prints the total plus a per-day rate
+over the logged span (a lower bound: writes between a boot's last row
+and shutdown aren't logged). `--json` works too.
+
 Run tests locally:
 
 ```
