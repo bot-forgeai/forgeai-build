@@ -615,6 +615,11 @@ rest is still ranked (and `-term` exclusions still apply):
 `search '"sd card" wear -swap'` drops documents that only mention "card"
 and "sd" separately.
 
+`status DIR` compares the index with a directory without touching either:
+it lists `new`, `changed` and `missing` doc ids (tab-separated), and exits 1
+when the index is stale (0 with "up to date" otherwise), so a script can run
+`searchlite status notes && echo fresh || searchlite add-dir notes --prune`.
+
 ## vcslite
 
 A tiny version-control system — a content-addressable object store

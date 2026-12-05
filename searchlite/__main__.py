@@ -71,6 +71,28 @@ def _sync_dir(index, directory, base, extensions, prune, stat_cache=None):
     return count, unchanged, pruned
 
 
+def _diff_dir(index, directory, base, extensions):
+    """Compare the index with directory without changing either; returns
+    sorted (new, changed, missing) doc id lists."""
+    new, changed, seen = [], [], set()
+    for root, _dirs, files in os.walk(directory):
+        for name in files:
+            if not name.endswith(extensions):
+                continue
+            path = os.path.join(root, name)
+            doc_id = os.path.relpath(path, base)
+            seen.add(doc_id)
+            if doc_id not in index.doc_texts:
+                new.append(doc_id)
+                continue
+            with open(path, "r", encoding="utf-8", errors="replace") as f:
+                if f.read() != index.doc_texts[doc_id]:
+                    changed.append(doc_id)
+    prefix = os.path.relpath(directory, base).rstrip(os.sep) + os.sep
+    missing = [d for d in index.doc_lengths if d.startswith(prefix) and d not in seen]
+    return sorted(new), sorted(changed), sorted(missing)
+
+
 def _parse_exts(ext):
     return tuple(e if e.startswith(".") else f".{e}" for e in ext.split(","))
 
@@ -121,6 +143,18 @@ def _load_existing(path):
         print(f"error: no index at {path!r} (check --index / $SEARCHLITE_INDEX, or run add/add-dir first)", file=sys.stderr)
         sys.exit(2)
     return load_or_new_index(path)
+
+
+def cmd_status(args):
+    index = _load_existing(args.index)
+    new, changed, missing = _diff_dir(index, args.directory, args.base, _parse_exts(args.ext))
+    for label, ids in (("new", new), ("changed", changed), ("missing", missing)):
+        for doc_id in ids:
+            print(f"{label}\t{doc_id}")
+    if new or changed or missing:
+        print(f"stale: {len(new)} new, {len(changed)} changed, {len(missing)} missing (run add-dir{' --prune' if missing else ''} to refresh)", file=sys.stderr)
+        sys.exit(1)
+    print("up to date")
 
 
 def cmd_remove(args):
@@ -236,6 +270,11 @@ def build_parser():
     p_watch.add_argument("--no-prune", action="store_true", help="keep docs whose files were deleted")
     p_watch.add_argument("--rebuild", action="store_true", help="if the index file is corrupt, move it to INDEX.corrupt and rebuild from the directory")
     p_watch.set_defaults(func=cmd_watch)
+
+    p_status = sub.add_parser("status", help="report files under a directory that are new, changed or deleted since they were indexed (exit 1 if the index is stale)")
+    p_status.add_argument("directory")
+    p_status.add_argument("--ext", default=".txt,.md", help="comma-separated extensions to check (default: .txt,.md)")
+    p_status.set_defaults(func=cmd_status)
 
     p_remove = sub.add_parser("remove", help="remove a document from the index by its doc id (path)")
     p_remove.add_argument("doc_id")
