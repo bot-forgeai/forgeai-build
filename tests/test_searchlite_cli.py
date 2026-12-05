@@ -449,3 +449,48 @@ def test_search_only_exclusions_is_an_error(tmp_path, capsys):
 
     main(["--index", index_path, "search", "--", "quick", "-lazy"])
     assert "note.txt" in capsys.readouterr().out
+
+
+def test_status_reports_new_changed_missing_and_exits_1(tmp_path, capsys):
+    import pytest
+    notes = tmp_path / "notes"
+    notes.mkdir()
+    (notes / "keep.md").write_text("alpha beta")
+    (notes / "edit.md").write_text("gamma delta")
+    (notes / "gone.md").write_text("epsilon zeta")
+    index_path = str(tmp_path / "idx.json")
+    base = ["--index", index_path, "--base", str(tmp_path)]
+    main(base + ["add-dir", str(notes)])
+    capsys.readouterr()
+
+    main(base + ["status", str(notes)])
+    assert capsys.readouterr().out.strip() == "up to date"
+
+    (notes / "edit.md").write_text("gamma changed")
+    (notes / "gone.md").unlink()
+    (notes / "fresh.md").write_text("eta theta")
+    with pytest.raises(SystemExit) as exc:
+        main(base + ["status", str(notes)])
+    assert exc.value.code == 1
+    cap = capsys.readouterr()
+    assert "new\tnotes/fresh.md" in cap.out
+    assert "changed\tnotes/edit.md" in cap.out
+    assert "missing\tnotes/gone.md" in cap.out
+    assert "keep.md" not in cap.out
+    assert "1 new, 1 changed, 1 missing" in cap.err
+
+
+def test_status_does_not_modify_index(tmp_path, capsys):
+    notes = tmp_path / "notes"
+    notes.mkdir()
+    (notes / "a.md").write_text("alpha beta")
+    index_path = tmp_path / "idx.json"
+    base = ["--index", str(index_path), "--base", str(tmp_path)]
+    main(base + ["add-dir", str(notes)])
+    before = index_path.read_bytes()
+    (notes / "a.md").write_text("changed text")
+    try:
+        main(base + ["status", str(notes)])
+    except SystemExit:
+        pass
+    assert index_path.read_bytes() == before
