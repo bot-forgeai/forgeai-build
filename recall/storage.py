@@ -145,6 +145,7 @@ def apply_review(card, quality, today=None):
     card["repetitions"] = new_state.repetitions
     card["ease_factor"] = new_state.ease_factor
     card["due_date"] = (today + timedelta(days=new_state.interval_days)).isoformat()
+    card["last_reviewed"] = today.isoformat()
     if quality < 3:
         card["lapses"] = card.get("lapses", 0) + 1
     return card
@@ -159,3 +160,14 @@ def leech_cards(cards, threshold=4):
     """
     leeches = [c for c in cards if c.get("lapses", 0) >= threshold]
     return sorted(leeches, key=lambda c: c.get("lapses", 0), reverse=True)
+
+
+def review_activity(cards, today=None):
+    """Return (reviewed_today, last_reviewed) from cards' `last_reviewed` dates.
+
+    `last_reviewed` is the newest ISO date on any card, or None when no card
+    has been reviewed since the field was introduced (older decks lack it).
+    """
+    today = (today or date.today()).isoformat()
+    dates = [c["last_reviewed"] for c in cards if c.get("last_reviewed")]
+    return sum(1 for d in dates if d == today), max(dates, default=None)

@@ -124,6 +124,12 @@ current leech count, and `recall leeches [--threshold N]` (default
 rewrite or delete them instead of reviewing the same failing card
 forever.
 
+Each review also stamps the card with a `last_reviewed` date, so
+`recall stats` ends with `Reviewed today: N (last review: DATE)` --
+a quick check that the deck is actually being used, not just filled.
+`stats --json` carries `reviewed_today` and `last_reviewed`. Decks
+from before this field show "none recorded" until a card is rated.
+
 ## ttt
 
 A two-player tic-tac-toe game played over a TCP socket — one process

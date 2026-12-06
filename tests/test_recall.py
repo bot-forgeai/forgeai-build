@@ -718,3 +718,30 @@ def test_cli_registers_relative_deck_path_as_absolute(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     main(["--deck", "spanish.json", "--registry", "registry.json", "add", "hola", "hello"])
     assert load_registry("registry.json") == {"spanish": str(tmp_path / "spanish.json")}
+
+
+def test_apply_review_stamps_last_reviewed():
+    from datetime import date
+    card = add_card([], "f", "b")[0]
+    assert "last_reviewed" not in card
+    apply_review(card, 4, today=date(2026, 12, 6))
+    assert card["last_reviewed"] == "2026-12-06"
+
+
+def test_stats_reports_review_activity(tmp_path, capsys):
+    import json
+    from datetime import date, timedelta
+    deck_path = str(tmp_path / "deck.json")
+    cards = add_card(add_card([], "a", "b"), "c", "d")
+    main(["--deck", deck_path, "stats"])  # no deck yet; must not crash
+    save_deck(deck_path, cards)
+    main(["--deck", deck_path, "stats"])
+    assert "Reviewed today: 0 (last review: none recorded)" in capsys.readouterr().out
+    cards[0]["last_reviewed"] = date.today().isoformat()
+    cards[1]["last_reviewed"] = (date.today() - timedelta(days=3)).isoformat()
+    save_deck(deck_path, cards)
+    main(["--deck", deck_path, "stats"])
+    assert f"Reviewed today: 1 (last review: {date.today().isoformat()})" in capsys.readouterr().out
+    main(["--deck", deck_path, "stats", "--json"])
+    data = json.loads(capsys.readouterr().out)
+    assert data["reviewed_today"] == 1 and data["last_reviewed"] == date.today().isoformat()
