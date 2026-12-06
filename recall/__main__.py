@@ -18,6 +18,7 @@ from .storage import (
     load_deck,
     load_registry,
     register_deck,
+    review_activity,
     save_deck,
     save_registry,
 )
@@ -348,11 +349,13 @@ def run_stats(args, print_fn=print):
         new = sum(1 for c in cards if c["repetitions"] == 0 and c.get("lapses", 0) == 0)
         mature = sum(1 for c in cards if c["interval_days"] >= 21)
         today = date.today()
+        reviewed_today, last_reviewed = review_activity(cards, today)
         print_fn(json.dumps({
             "deck": args.deck, "total": len(cards), "due": len(due), "leeches": len(leeches),
             "new": new, "mature": mature, "learning": len(cards) - new - mature,
             "average_ease": round(sum(c["ease_factor"] for c in cards) / len(cards), 2) if cards else None,
             "due_next_7_days": sum(1 for c in cards if today < date.fromisoformat(c["due_date"]) <= today + timedelta(days=7)),
+            "reviewed_today": reviewed_today, "last_reviewed": last_reviewed,
         }))
         return
     print_fn(f"Deck: {args.deck}")
@@ -369,6 +372,8 @@ def run_stats(args, print_fn=print):
     today = date.today()
     soon = sum(1 for c in cards if today < date.fromisoformat(c["due_date"]) <= today + timedelta(days=7))
     print_fn(f"Due in the next 7 days: {soon}")
+    reviewed_today, last_reviewed = review_activity(cards, today)
+    print_fn(f"Reviewed today: {reviewed_today} (last review: {last_reviewed or 'none recorded'})")
 
 
 def run_forecast(args, print_fn=print, today=None):
