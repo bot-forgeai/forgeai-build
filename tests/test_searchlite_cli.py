@@ -494,3 +494,18 @@ def test_status_does_not_modify_index(tmp_path, capsys):
     except SystemExit:
         pass
     assert index_path.read_bytes() == before
+
+
+def test_search_defaults_to_bm25_length_normalization(tmp_path, capsys):
+    index_path = str(tmp_path / "idx.json")
+    short = tmp_path / "short.txt"
+    short.write_text("swap card notes")
+    long = tmp_path / "long.txt"
+    long.write_text("swap " * 3 + "filler " * 300)
+
+    main(["--index", index_path, "add", str(short), str(long)])
+    capsys.readouterr()
+
+    main(["--index", index_path, "search", "swap"])
+    lines = capsys.readouterr().out.splitlines()
+    assert "short.txt" in lines[0]
