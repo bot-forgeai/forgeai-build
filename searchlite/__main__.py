@@ -284,7 +284,7 @@ def build_parser():
     p_search.add_argument("query", nargs="+", help="search terms (quoting optional; multiple words are joined)")
     p_search.add_argument("--top", type=int, default=10, help="max number of results (default: 10)")
     p_search.add_argument("--snippet", action="store_true", help="show a query-term-highlighted excerpt instead of the leading preview")
-    p_search.add_argument("--rank", choices=["tfidf", "bm25"], default="tfidf", help="ranking method (default: tfidf)")
+    p_search.add_argument("--rank", choices=["tfidf", "bm25"], default="bm25", help="ranking method (default: bm25, which normalizes for document length; tfidf favors long documents)")
     p_search.add_argument("--phrase", action="store_true", help="require query terms to appear as an exact consecutive phrase, ranked by occurrence count instead of tfidf/bm25")
     p_search.add_argument("--boost-path", action="store_true", help="triple the score of docs whose file name contains a query term")
     p_search.add_argument("--json", action="store_true", help="print results as a JSON array of {doc_id, score, preview} ('[]' when nothing matches)")
