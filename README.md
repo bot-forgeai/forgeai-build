@@ -65,6 +65,12 @@ group's peak across all groups and prints the total plus a per-day rate
 over the logged span (a lower bound: writes between a boot's last row
 and shutdown aren't logged). `--json` works too.
 
+`--summary` flags a threshold breach by count, but not *when*: add
+`--episodes` (with one or more `--threshold`) to list each unbroken
+stretch of samples past a limit as metric, start, end, sample count and
+peak, e.g. `--summary --episodes --threshold swap_used_mb=300`. `--since`
+and `--last-days` narrow the window; `--json` works too.
+
 Run tests locally:
 
 ```

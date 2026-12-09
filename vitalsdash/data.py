@@ -362,6 +362,28 @@ def breach_history(points, limit, below=False):
     return {"n": n, "longest_run": longest, "last": last}
 
 
+def breach_episodes(points, limit, below=False):
+    """Each unbroken stretch of samples past `limit`, oldest first.
+
+    `points` is [(timestamp, value)]. Returns [{"start", "end", "n", "peak"}];
+    peak is the highest value of the stretch (lowest when `below`). A stretch
+    still going at the last sample is included.
+    """
+    episodes = []
+    current = None
+    for stamp, value in points:
+        if (value < limit) if below else (value > limit):
+            if current is None:
+                current = {"start": stamp, "end": stamp, "n": 0, "peak": value}
+                episodes.append(current)
+            current["end"] = stamp
+            current["n"] += 1
+            current["peak"] = min(current["peak"], value) if below else max(current["peak"], value)
+        else:
+            current = None
+    return episodes
+
+
 def summarize(metric_names, records, thresholds=None, below=()):
     """Per-metric stats for a one-shot text report.
 
