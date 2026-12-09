@@ -5,7 +5,7 @@ import sys
 from datetime import datetime
 from importlib.metadata import version as _get_version, PackageNotFoundError
 
-from .data import daily_rollup, filter_since, find_gaps, freshness, lifetime_totals, load_vitals, summarize
+from .data import breach_episodes, daily_rollup, filter_since, find_gaps, freshness, lifetime_totals, load_vitals, summarize
 from .server import _load, make_server
 
 
@@ -136,7 +136,23 @@ def build_arg_parser():
         "total, and total per day over the logged span (groups by the CSV's "
         "one text column, or --bar-by)",
     )
+    parser.add_argument(
+        "--episodes",
+        action="store_true",
+        help="with --summary and --threshold, list each stretch of samples past "
+        "a threshold (metric, start, end, samples, peak) instead of the "
+        "per-metric summary (honours --last-days and --since)",
+    )
     return parser
+
+
+def format_episodes(rows):
+    """Render [(metric, episode)] as an aligned table."""
+    header = ("metric", "start", "end", "samples", "peak")
+    body = [(m, e["start"], e["end"], str(e["n"]), f"{e['peak']:.4g}") for m, e in rows]
+    widths = [max(len(row[i]) for row in [header] + body) for i in range(len(header))]
+    return "\n".join("  ".join(c.ljust(w) if i < 3 else c.rjust(w) for i, (c, w) in enumerate(zip(row, widths)))
+                     for row in [header] + body)
 
 
 def format_lifetime(res):
@@ -259,6 +275,11 @@ def main():
     if args.lifetime is not None and not args.summary:
         parser.error("--lifetime only applies together with --summary")
 
+    if args.episodes and not args.summary:
+        parser.error("--episodes only applies together with --summary")
+    if args.episodes and not args.threshold:
+        parser.error("--episodes needs at least one --threshold")
+
     thresholds = parse_thresholds(args.threshold)
     try:
         known, _ = load_vitals(args.csv)
@@ -291,6 +312,19 @@ def main():
                 sys.exit(f"vitalsdash: --daily {args.daily!r} matches no metric (metrics: {', '.join(metric_names)})")
             rolled = daily_rollup(records, args.daily)
             print(json.dumps(rolled, indent=2) if args.json else format_daily(rolled))
+            sys.exit(0)
+        if args.episodes:
+            below = parse_below_metrics(args.threshold)
+            found = [(name, e) for name, limit in thresholds.items() if name in metric_names
+                     for e in breach_episodes([(r["timestamp"], r[name]) for r in records if name in r],
+                                              limit, name in below)]
+            found.sort(key=lambda pair: pair[1]["start"])
+            if args.json:
+                print(json.dumps([{"metric": m, **e} for m, e in found], indent=2))
+            elif found:
+                print(format_episodes(found))
+            else:
+                print("no threshold breaches")
             sys.exit(0)
         if args.gaps:
             found = find_gaps(records)

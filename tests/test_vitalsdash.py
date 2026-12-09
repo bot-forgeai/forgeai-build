@@ -765,3 +765,41 @@ def test_lifetime_requires_summary(monkeypatch):
     with pytest.raises(SystemExit) as e:
         main()
     assert e.value.code == 2
+
+
+def test_breach_episodes_splits_runs_and_tracks_peak():
+    from vitalsdash.data import breach_episodes
+    pts = [("t1", 1), ("t2", 5), ("t3", 9), ("t4", 2), ("t5", 7)]
+    assert breach_episodes(pts, 4) == [
+        {"start": "t2", "end": "t3", "n": 2, "peak": 9},
+        {"start": "t5", "end": "t5", "n": 1, "peak": 7},
+    ]
+    assert breach_episodes(pts, 4, below=True) == [
+        {"start": "t1", "end": "t1", "n": 1, "peak": 1},
+        {"start": "t4", "end": "t4", "n": 1, "peak": 2},
+    ]
+
+
+def test_episodes_lists_each_threshold_stretch(tmp_path, monkeypatch, capsys):
+    from vitalsdash.__main__ import main
+    csv_path = tmp_path / "v.csv"
+    csv_path.write_text("timestamp,temp_c,mem\n"
+                        "2026-01-01T00:00:00,50,500\n2026-01-01T01:00:00,80,500\n"
+                        "2026-01-01T02:00:00,90,40\n2026-01-01T03:00:00,50,500\n")
+    monkeypatch.setattr("sys.argv", ["vitalsdash", str(csv_path), "--summary", "--episodes",
+                                     "--threshold", "temp_c=70", "--threshold", "mem<100"])
+    with pytest.raises(SystemExit) as e:
+        main()
+    lines = capsys.readouterr().out.splitlines()
+    assert e.value.code == 0
+    assert lines[1].split() == ["temp_c", "2026-01-01T01:00:00", "2026-01-01T02:00:00", "2", "90"]
+    assert lines[2].split() == ["mem", "2026-01-01T02:00:00", "2026-01-01T02:00:00", "1", "40"]
+
+
+def test_episodes_needs_summary_and_threshold(monkeypatch):
+    from vitalsdash.__main__ import main
+    for argv in (["--episodes", "--threshold", "temp_c=1"], ["--summary", "--episodes"]):
+        monkeypatch.setattr("sys.argv", ["vitalsdash", SAMPLE_CSV] + argv)
+        with pytest.raises(SystemExit) as e:
+            main()
+        assert e.value.code == 2
